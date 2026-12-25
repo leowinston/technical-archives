@@ -20,7 +20,7 @@ What keeps me going is the click. I'll be learning something new, go back to a t
 
 ```
 ├── academic/
-│   ├── math-212/               Differential equations: the topics I find most interesting, plus Laplace transforms
+│   ├── math-212/               Differential equations: existence and uniqueness, phase lines and population models, second-order equations and vibrations
 │   └── math-315/               Numerical analysis through root finding and minimization: topics and selected explorations
 ├── self-study/
 │   ├── convex-optimization/    Boyd & Vandenberghe Ch. 1 to §4.5, then Nocedal & Wright on line search, trust regions, and least squares
@@ -36,7 +36,7 @@ What keeps me going is the click. I'll be learning something new, go back to a t
 
 Each folder has an `Index.md` that is the **place to start.**
 
-**`academic/` vs. `archive/`.** As of fall 2026, Math 212 and Math 315 are courses I'm taking right now. For those two courses, as well as the self-study notes, they are built as in-depth exploration tools I study from week to week, so they are constantly moving around as I explore. The archive is different: it holds finished work from past courses, kept as it was turned in.
+**`academic/` vs. `archive/`.** I finished Math 212 and Math 315 in fall 2026. Those two folders, like the self-study notes, are still in-depth exploration tools I keep studying from, so they keep moving around as I explore. The archive is different: it holds finished work from past courses, kept as it was turned in.
 
 ## Reading this Repo
 
