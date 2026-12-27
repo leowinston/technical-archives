@@ -15,8 +15,10 @@
 
   var root = document.getElementById("ta-map");
   if (!root) return;
-  var script = document.currentScript;
-  var dataUrl = new URL("graph.json", script ? script.src : location.href);
+  // The page says where its data is, relative to the page itself, so the map
+  // never depends on document.currentScript (null when a theme re-runs page
+  // scripts, as Material's instant navigation would).
+  var dataUrl = new URL(root.getAttribute("data-graph") || "../javascripts/graph.json", location.href);
   var canvas = root.querySelector(".ta-map__canvas");
   var ctx = canvas.getContext("2d");
   var search = root.querySelector(".ta-map__search");

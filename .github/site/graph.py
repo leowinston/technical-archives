@@ -41,7 +41,7 @@ Every published note is a dot, and every link between two notes is a line. Notes
 pull together, so a topic sits among the explorations built on it. Point at a dot (or tap it) to see its name; \
 click it (or tap it again) to open the note.
 
-<div class="ta-map" id="ta-map" markdown="0">
+<div class="ta-map" id="ta-map" data-graph="../javascripts/graph.json" markdown="0">
   <div class="ta-map__bar">
     <input class="ta-map__search" type="search" placeholder="Find a note" aria-label="Find a note">
     <label class="ta-map__toggle"><input type="checkbox" class="ta-map__indexes"> Index pages</label>
