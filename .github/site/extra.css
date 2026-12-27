@@ -10,3 +10,20 @@
   border-radius: 4px;
   max-width: min(100%, 34rem);
 }
+
+/* "Linked from" at the end of a page: the notes that point here. Smaller and
+   muted so it reads as navigation, not as part of the note. */
+.md-typeset .linked-from {
+  font-size: 0.85em;
+  color: var(--md-default-fg-color--light);
+}
+.md-typeset .linked-from ul {
+  margin-top: 0.3em;
+}
+.md-typeset .linked-from li {
+  margin-bottom: 0.15em;
+}
+.md-typeset .linked-from__where {
+  color: var(--md-default-fg-color--lighter);
+  margin-left: 0.4em;
+}
