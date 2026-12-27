@@ -1,0 +1,61 @@
+/* The Map page (graph.py writes it; map.js draws it). Colors come from the
+   Material theme's variables, so light and dark both work. */
+.ta-map {
+  margin: 1em 0;
+}
+.ta-map__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6em 1em;
+  margin-bottom: 0.5em;
+  font-size: 0.8rem;
+}
+.ta-map__search {
+  flex: 1 1 12em;
+  max-width: 20em;
+  padding: 0.35em 0.6em;
+  border: 1px solid var(--md-default-fg-color--lighter);
+  border-radius: 4px;
+  background: var(--md-default-bg-color);
+  color: var(--md-default-fg-color);
+  font: inherit;
+}
+.ta-map__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  color: var(--md-default-fg-color--light);
+  cursor: pointer;
+}
+.ta-map__count {
+  margin-left: auto;
+  color: var(--md-default-fg-color--light);
+}
+.ta-map__canvas {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 6px;
+  cursor: grab;
+  touch-action: none; /* the map takes drags and pinches; the page doesn't scroll under them */
+}
+.ta-map__canvas:active {
+  cursor: grabbing;
+}
+.ta-map__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3em 1em;
+  margin-top: 0.6em;
+  font-size: 0.75rem;
+  color: var(--md-default-fg-color--light);
+}
+.ta-map__key i {
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 0.35em;
+  border-radius: 50%;
+  vertical-align: -0.05em;
+}

@@ -30,6 +30,7 @@ jobs:
       - run: python tools/macros.py --check
         continue-on-error: true
       - run: python .github/site/prepare.py
+      - run: python .github/site/graph.py
       - run: mkdocs build -f .github/site/mkdocs.yml
       # Typesets every formula; problems show up as warnings on the run without blocking the deploy.
       - run: node .github/site/check_math.js
