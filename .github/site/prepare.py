@@ -9,6 +9,8 @@ For each published note it:
   - unlinks anything that points at a note or file that isn't published
     (a list item that was only such a link is dropped, and so is a heading
     left with nothing under it)
+  - ends the page with a "Linked from" list: the other published notes that
+    link to it, so a topic note leads to the explorations built on it
 and it turns preamble.sty into the MathJax macro config, so the site renders
 the same macros as Obsidian.
 
@@ -16,6 +18,7 @@ the same macros as Obsidian.
     python .github/site/prepare.py --all      # everything on disk (local preview)
 """
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -41,6 +44,9 @@ FENCE = re.compile(r"^\s*(```|~~~)")
 LINK = re.compile(r"(!?)\[((?:[^\[\]]|\[[^\]]*\])*)\]\(((?:[^()\s]|\([^()\s]*\))+)\)")
 ONLY_LINK_ITEM = re.compile(r"^\s*(?:[-*+]|\d+\.)\s+XDEADX(?:\s*[—–-].*)?$")
 HEADING = re.compile(r"^(#{1,6})\s")
+H1 = re.compile(r"^#\s+(.+?)\s*#*\s*$")
+WIKILINK = re.compile(r"\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]")
+CODE_SPAN = re.compile(r"`[^`\n]*`")
 
 
 def published_files(everything: bool):
@@ -145,24 +151,165 @@ def drop_dead_links(text, rel, published):
     return "\n".join(l for l, k in zip(lines, keep) if k), removed
 
 
+def split_frontmatter(text):
+    """(frontmatter, body). The frontmatter is the leading --- block, or ''."""
+    if text.startswith("---\n"):
+        end = text.find("\n---", 4)
+        if end != -1:
+            return text[4:end], text[end + 4 :]
+    return "", text
+
+
+def resolve(rel, target, published):
+    """The published path a link from `rel` points at, or None."""
+    parts = []
+    for part in (rel.parent / target).parts:
+        if part == "..":
+            if not parts:
+                return None
+            parts.pop()
+        elif part != ".":
+            parts.append(part)
+    path = "/".join(parts)
+    return path if path in published else None
+
+
+def outgoing_links(text, rel, published, by_stem):
+    """Published notes this page links to: Markdown links in the body (outside
+    code) and [[wikilinks]] in the frontmatter, such as an exploration's topics:."""
+    front, body = split_frontmatter(text)
+    found = set()
+    in_fence = False
+    for line in body.split("\n"):
+        if FENCE.match(QUOTE.match(line).group(2)):
+            in_fence = not in_fence
+        if in_fence:
+            continue
+        for bang, _label, target in LINK.findall(CODE_SPAN.sub("", line)):
+            if bang or re.match(r"[a-z][a-z0-9+.-]*:", target, re.I):
+                continue
+            path = unquote(target.split("#")[0])
+            if path.endswith(".md"):
+                hit = resolve(rel, path, published)
+                if hit:
+                    found.add(hit)
+    for name in WIKILINK.findall(front):
+        name = name.strip()
+        if not name.endswith(".md"):
+            name += ".md"
+        if "/" in name:
+            hit = resolve(rel, name, published) or (name if name in published else None)
+        else:  # Obsidian's bare [[Note]]: the one published note with that name
+            same = by_stem.get(name, [])
+            local = [p for p in same if Path(p).parent == rel.parent]
+            hit = (local or same)[0] if len(local or same) == 1 else None
+        if hit:
+            found.add(hit)
+    return found
+
+
+def is_listing(path):
+    """Index pages and the README link to everything under them, so they neither
+    give nor get a Linked from entry."""
+    return Path(path).name in ("Index.md", "README.md")
+
+
+def page_title(text, path):
+    for line in split_frontmatter(text)[1].split("\n"):
+        m = H1.match(line)
+        if m:
+            return m.group(1)
+    return Path(path).stem
+
+
+
+
+def link_to(source, page):
+    """Relative link from page to source, spaces as %20 like the notes write them."""
+    rel = Path(os.path.relpath(source, Path(page).parent)).as_posix()
+    return rel.replace(" ", "%20").replace("(", "%28").replace(")", "%29")
+
+
+def linked_from(texts):
+    """{page: [pages that link to it]} for every published .md page.
+
+    A source the page already links to is left out: it's on the page already,
+    usually in its own Explorations or See also list. Index pages and the README
+    are left out on both sides."""
+    published = set(texts)
+    by_stem = {}
+    for path in texts:
+        by_stem.setdefault(Path(path).name, []).append(path)
+    out_links = {path: outgoing_links(text, Path(path), published, by_stem) for path, text in texts.items()}
+    back = {}
+    for source, targets in out_links.items():
+        if is_listing(source):
+            continue
+        for target in targets:
+            if target == source or is_listing(target) or source in out_links[target]:
+                continue
+            back.setdefault(target, []).append(source)
+    return {target: sorted(sources) for target, sources in back.items()}
+
+
+def section_names(texts):
+    """{folder with an Index.md: that index's title without "Index"}."""
+    names = {}
+    for path, text in texts.items():
+        if Path(path).name == "Index.md":
+            title = page_title(text, path)
+            names[Path(path).parent.as_posix()] = re.sub(r"\s*[—–-]?\s*Index$", "", title).strip() or title
+    return names
+
+
+def section_of(path, names):
+    """The nearest folder above `path` with its own Index.md (its section), or ''."""
+    for folder in Path(path).parents:
+        if folder.as_posix() in names:
+            return folder.as_posix()
+    return ""
+
+
+def backlinks_block(page, sources, texts, names):
+    items = []
+    for source in sources:
+        title = page_title(texts[source], source).replace("[", "\\[").replace("]", "\\]")
+        where = ""
+        section = section_of(source, names)
+        if section and section != section_of(page, names):
+            where = f" <span class=\"linked-from__where\">{names[section]}</span>"
+        items.append(f"- [{title}]({link_to(source, page)}){where}")
+    return ("\n\n---\n\n<div class=\"linked-from\" markdown>\n\n**Linked from**\n\n"
+            + "\n".join(items) + "\n\n</div>\n")
+
+
 def copy_vault(everything=False):
     if OUT.exists():
         shutil.rmtree(OUT)
     files = list(published_files(everything))
     published = {f.as_posix() for f in files}
     unlinked = 0
+    texts = {}
+    for rel in files:
+        if rel.suffix == ".md":
+            text, n = drop_dead_links((ROOT / rel).read_text(encoding="utf-8"), rel, published)
+            unlinked += n
+            texts[rel.as_posix()] = text
+    back = linked_from(texts)
+    names = section_names(texts)
     for rel in files:
         name = "index.md" if rel.name == "Index.md" else rel.name
         dest = OUT / rel.parent / name
         dest.parent.mkdir(parents=True, exist_ok=True)
         if rel.suffix == ".md":
-            text, n = drop_dead_links((ROOT / rel).read_text(encoding="utf-8"), rel, published)
-            unlinked += n
+            text = texts[rel.as_posix()]
+            if rel.as_posix() in back:
+                text = text.rstrip("\n") + backlinks_block(rel.as_posix(), back[rel.as_posix()], texts, names)
             text = INDEX_LINK.sub(r"\1index.md", text)
             dest.write_text(pad_display_math(text), encoding="utf-8")
         else:
             shutil.copy2(ROOT / rel, dest)
-    return len(files), unlinked
+    return len(files), unlinked, sum(len(v) for v in back.values()), len(back)
 
 
 def write_mathjax(macros):
@@ -209,8 +356,9 @@ def write_mathjax(macros):
 
 
 if __name__ == "__main__":
-    n, unlinked = copy_vault(everything="--all" in sys.argv)
+    n, unlinked, backlinks, pages = copy_vault(everything="--all" in sys.argv)
     macros = preamble_macros()
     write_mathjax(macros)
     print(f"staged {n} files in {OUT.relative_to(ROOT)}/, {len(macros)} preamble macros, "
-          f"{unlinked} links to unpublished notes removed")
+          f"{unlinked} links to unpublished notes removed, "
+          f"{backlinks} Linked from entries on {pages} pages")
