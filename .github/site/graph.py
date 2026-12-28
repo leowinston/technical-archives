@@ -39,15 +39,24 @@ hide:
 
 Every published note is a dot, and every link between two notes is a line. Notes that link to each other a lot \
 pull together, so a topic sits among the explorations built on it. Point at a dot (or tap it) to see its name; \
-click it (or tap it again) to open the note.
+click it (or tap it again) to open the note. Drag to move the map, and zoom with + and −. On a phone, one \
+finger still scrolls the page; two fingers move and zoom the map.
 
 <div class="ta-map" id="ta-map" data-graph="../javascripts/graph.json" markdown="0">
   <div class="ta-map__bar">
     <input class="ta-map__search" type="search" placeholder="Find a note" aria-label="Find a note">
     <label class="ta-map__toggle"><input type="checkbox" class="ta-map__indexes"> Index pages</label>
+    <span class="ta-map__zoom">
+      <button type="button" class="ta-map__zoom-in" aria-label="Zoom in">+</button>
+      <button type="button" class="ta-map__zoom-out" aria-label="Zoom out">−</button>
+      <button type="button" class="ta-map__fit" aria-label="Show the whole map">Fit</button>
+    </span>
     <span class="ta-map__count"></span>
   </div>
-  <canvas class="ta-map__canvas" aria-label="Map of the notes and the links between them"></canvas>
+  <div class="ta-map__stage">
+    <canvas class="ta-map__canvas" aria-label="Map of the notes and the links between them"></canvas>
+    <div class="ta-map__hint" aria-hidden="true"></div>
+  </div>
   <div class="ta-map__legend"></div>
   <noscript>The map needs JavaScript. Every note is also in the menu.</noscript>
 </div>

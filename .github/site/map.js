@@ -7,8 +7,11 @@
  * their section, so they're left out of the layout and shown, when asked for,
  * at the middle of their section.
  *
- * Mouse: drag to move, wheel to zoom, point at a dot for its name, click to
- * open it. Touch: drag, pinch, tap a dot for its name, tap it again to open.
+ * The map never traps the page. Mouse: drag to move, Ctrl or Cmd + scroll
+ * (or a trackpad pinch) to zoom, a plain scroll scrolls the page; point at a
+ * dot for its name, click to open it. Touch: one finger scrolls the page as
+ * anywhere else, two fingers move and pinch the map; tap a dot for its name,
+ * tap it again to open. + and − zoom, Fit shows the whole map.
  */
 (function () {
   "use strict";
@@ -25,6 +28,14 @@
   var showIndexes = root.querySelector(".ta-map__indexes");
   var countEl = root.querySelector(".ta-map__count");
   var legendEl = root.querySelector(".ta-map__legend");
+  var hintEl = root.querySelector(".ta-map__hint");
+  var zoomIn = root.querySelector(".ta-map__zoom-in");
+  var zoomOut = root.querySelector(".ta-map__zoom-out");
+  var fitButton = root.querySelector(".ta-map__fit");
+
+  var MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || "");
+  var HINT_TOUCH = "Use two fingers to move the map";
+  var HINT_WHEEL = (MAC ? "\u2318" : "Ctrl") + " + scroll to zoom the map";
 
   // Tableau 10: distinct on white and on Material's dark slate alike.
   var PALETTE = ["#4e79a7", "#f28e2b", "#e15759", "#76b7b2", "#59a14f",
@@ -248,9 +259,16 @@
 
   // ── Size and theme ──────────────────────────────────────────────────────
 
+  // Tall enough to read on a laptop; on a phone, short enough that the page
+  // above and below stays in reach of a thumb.
+  function mapHeight(w) {
+    if (w < 600) return Math.max(300, Math.min(Math.round(window.innerHeight * 0.55), 420));
+    return Math.max(380, Math.min(Math.round(window.innerHeight * 0.7), 760));
+  }
+
   function resize() {
     var w = root.clientWidth;
-    var h = Math.max(380, Math.min(Math.round(window.innerHeight * 0.7), 760));
+    var h = mapHeight(w);
     if (w === size.w && h === size.h) return;
     var first = !size.w;
     size.w = w; size.h = h; size.dpr = window.devicePixelRatio || 1;
@@ -294,7 +312,10 @@
     return { x: ev.clientX - r.left, y: ev.clientY - r.top };
   }
 
+  // Mouse and pen. A finger goes through the touch handlers below, so that one
+  // finger can scroll the page.
   canvas.addEventListener("pointerdown", function (ev) {
+    if (ev.pointerType === "touch") return;
     canvas.setPointerCapture(ev.pointerId);
     pointers[ev.pointerId] = local(ev);
     dragged = false;
@@ -306,6 +327,7 @@
   });
 
   canvas.addEventListener("pointermove", function (ev) {
+    if (ev.pointerType === "touch") return;
     var p = local(ev);
     var prev = pointers[ev.pointerId];
     if (!prev) {
@@ -333,6 +355,7 @@
   });
 
   function release(ev) {
+    if (ev.pointerType === "touch") return;
     var p = local(ev);
     var wasTap = !dragged && Object.keys(pointers).length === 1;
     delete pointers[ev.pointerId];
@@ -353,12 +376,131 @@
     if (ev.pointerType === "mouse" && hover) { hover = null; draw(); }
   });
 
+  // A plain scroll is the page's. Ctrl or Cmd + scroll zooms the map, and so
+  // does a trackpad pinch, which browsers send as a scroll with Ctrl held.
   canvas.addEventListener("wheel", function (ev) {
+    if (!(ev.ctrlKey || ev.metaKey)) { showHint(HINT_WHEEL); return; }
     ev.preventDefault();
+    learned = true;
+    hideHint();
+    if (!nodes) return;
     var p = local(ev);
-    zoomAt(p.x, p.y, Math.exp(-ev.deltaY * 0.0015));
+    zoomAt(p.x, p.y, Math.exp(-ev.deltaY * (ev.deltaMode === 1 ? 0.05 : 0.0015)));
     draw();
   }, { passive: false });
+
+  // ── Touch: one finger is the page's, two are the map's ──────────────────
+
+  var touch = null;
+
+  function touchPoint(t) {
+    var r = canvas.getBoundingClientRect();
+    return { x: t.clientX - r.left, y: t.clientY - r.top };
+  }
+
+  function twoFingers(ev) {
+    var a = touchPoint(ev.touches[0]), b = touchPoint(ev.touches[1]);
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) };
+  }
+
+  canvas.addEventListener("touchstart", function (ev) {
+    if (ev.touches.length >= 2) {
+      ev.preventDefault(); // the map's gesture: no page scroll or zoom under it
+      touch = { tap: null, two: twoFingers(ev), hinted: true };
+      hideHint();
+      return;
+    }
+    touch = { tap: touchPoint(ev.touches[0]), two: null, hinted: false };
+  }, { passive: false });
+
+  canvas.addEventListener("touchmove", function (ev) {
+    if (!touch) return;
+    if (ev.touches.length >= 2) {
+      ev.preventDefault();
+      var now = twoFingers(ev);
+      if (touch.two && nodes) {
+        learned = true;
+        view.x += now.x - touch.two.x;
+        view.y += now.y - touch.two.y;
+        if (touch.two.d && now.d) zoomAt(now.x, now.y, now.d / touch.two.d);
+        draw();
+      }
+      touch.two = now;
+      touch.tap = null;
+      return;
+    }
+    // One finger: the browser scrolls the page. Say once how to move the map.
+    if (touch.tap) {
+      var p = touchPoint(ev.touches[0]);
+      if (Math.abs(p.x - touch.tap.x) + Math.abs(p.y - touch.tap.y) > 10) touch.tap = null;
+    }
+    if (!touch.tap && !touch.two && !touch.hinted) {
+      touch.hinted = true;
+      showHint(HINT_TOUCH);
+    }
+  }, { passive: false });
+
+  canvas.addEventListener("touchend", function (ev) {
+    if (!touch) return;
+    if (ev.touches.length) { // a finger is still down: the two-finger gesture is over
+      touch.two = null;
+      touch.tap = null;
+      return;
+    }
+    var tap = touch.tap;
+    touch = null;
+    if (!tap || !nodes) return;
+    ev.preventDefault(); // a tap on the map is the map's: no click after it
+    var p = touchPoint(ev.changedTouches[0]);
+    var n = nodeAt(p.x, p.y);
+    if (n && n === selected) { open(n); return; } // second tap opens
+    selected = n;
+    draw();
+  }, { passive: false });
+
+  canvas.addEventListener("touchcancel", function () { touch = null; });
+
+  // Safari sends its own pinch events (a trackpad on a Mac, two fingers on an
+  // iPhone). On a phone the touch handlers above already zoom; on a Mac this is the pinch.
+  var gestureScale = 1;
+  canvas.addEventListener("gesturestart", function (ev) { ev.preventDefault(); gestureScale = 1; });
+  canvas.addEventListener("gesturechange", function (ev) {
+    ev.preventDefault();
+    if (touch || !nodes || !ev.scale) return;
+    var p = local(ev);
+    zoomAt(p.x, p.y, ev.scale / gestureScale);
+    gestureScale = ev.scale;
+    draw();
+  });
+
+  // ── Zoom buttons and the hint ───────────────────────────────────────────
+
+  function zoomCenter(factor) {
+    if (!nodes) return;
+    zoomAt(size.w / 2, size.h / 2, factor);
+    draw();
+  }
+  zoomIn.addEventListener("click", function () { zoomCenter(1.5); });
+  zoomOut.addEventListener("click", function () { zoomCenter(1 / 1.5); });
+  fitButton.addEventListener("click", function () {
+    if (!nodes) return;
+    selected = null;
+    fit();
+    draw();
+  });
+
+  // Once someone has moved the map the map's way, they know: no more hints.
+  var hintTimer = null, learned = false;
+  function showHint(text) {
+    if (!hintEl || learned) return;
+    hintEl.textContent = text;
+    hintEl.classList.add("is-shown");
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(hideHint, 1600);
+  }
+  function hideHint() {
+    if (hintEl) hintEl.classList.remove("is-shown");
+  }
 
   // ── Search, index pages, legend ─────────────────────────────────────────
 

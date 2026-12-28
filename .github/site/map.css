@@ -28,9 +28,31 @@
   color: var(--md-default-fg-color--light);
   cursor: pointer;
 }
+.ta-map__zoom {
+  display: inline-flex;
+  gap: 0.25em;
+}
+.ta-map__zoom button {
+  min-width: 2.2em;
+  min-height: 2.2em; /* big enough for a thumb */
+  padding: 0 0.6em;
+  border: 1px solid var(--md-default-fg-color--lighter);
+  border-radius: 4px;
+  background: var(--md-default-bg-color);
+  color: var(--md-default-fg-color);
+  font: inherit;
+  cursor: pointer;
+}
+.ta-map__zoom button:hover,
+.ta-map__zoom button:focus-visible {
+  border-color: var(--md-accent-fg-color);
+}
 .ta-map__count {
   margin-left: auto;
   color: var(--md-default-fg-color--light);
+}
+.ta-map__stage {
+  position: relative;
 }
 .ta-map__canvas {
   display: block;
@@ -38,7 +60,28 @@
   border: 1px solid var(--md-default-fg-color--lightest);
   border-radius: 6px;
   cursor: grab;
-  touch-action: none; /* the map takes drags and pinches; the page doesn't scroll under them */
+  /* One finger scrolls the page as it does anywhere else; map.js takes two
+     fingers (move and pinch) and taps. No double-tap zoom on the map. */
+  touch-action: pan-x pan-y;
+}
+.ta-map__hint {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  max-width: 80%;
+  padding: 0.5em 0.9em;
+  border-radius: 6px;
+  background: var(--md-default-fg-color);
+  color: var(--md-default-bg-color);
+  font-size: 0.8rem;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.ta-map__hint.is-shown {
+  opacity: 0.9;
 }
 .ta-map__canvas:active {
   cursor: grabbing;
