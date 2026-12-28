@@ -14,6 +14,8 @@ the same macros as Obsidian.
 
     python .github/site/prepare.py            # tracked files only
     python .github/site/prepare.py --all      # everything on disk (local preview)
+    python .github/site/prepare.py --queue    # also list what published pages link to
+                                              # but isn't published (linked_unpublished.py)
 """
 import json
 import re
@@ -88,8 +90,9 @@ def pad_display_math(text):
     return "\n".join(out)
 
 
-def drop_dead_links(text, rel, published):
-    """Unlink targets that aren't published. Returns (text, number_removed)."""
+def drop_dead_links(text, rel, published, dead=None):
+    """Unlink targets that aren't published. Returns (text, number_removed).
+    `dead`, if given, gets the vault path of each target removed."""
     removed = 0
 
     def fix(m):
@@ -109,6 +112,8 @@ def drop_dead_links(text, rel, published):
         if "/".join(parts) in published:
             return m.group(0)
         removed += 1
+        if dead is not None:
+            dead.append("/".join(parts))
         return "XDEADX" if bang else f"XDEADX{label}XENDX"
 
     out, in_fence = [], False
@@ -207,6 +212,14 @@ def write_mathjax(macros):
     css_dir.mkdir(parents=True, exist_ok=True)
     shutil.copy2(SITE / "extra.css", css_dir / "extra.css")
 
+
+if __name__ == "__main__" and "--queue" in sys.argv:
+    # The list of what published pages link to but isn't published. It reads
+    # the vault, not _docs/, so it can run before the build; the build below
+    # is the same with or without it.
+    from linked_unpublished import report
+    queued = list(published_files("--all" in sys.argv))
+    print(report(ROOT, queued, {f.as_posix() for f in queued}, drop_dead_links, "--all" in sys.argv))
 
 if __name__ == "__main__":
     n, unlinked = copy_vault(everything="--all" in sys.argv)
