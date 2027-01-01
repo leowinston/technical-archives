@@ -6,6 +6,8 @@ site and notes still waiting in the review queue never leak out.
 For each published note it:
   - renames Index.md to index.md so it becomes its folder's landing page
   - puts blank lines around $$ blocks, which MkDocs needs and Obsidian doesn't
+  - turns the README's folder tree into a list of links, so the home page leads
+    somewhere (on a phone the tree's descriptions were cut off, too)
   - unlinks anything that points at a note or file that isn't published
     (a list item that was only such a link is dropped, and so is a heading
     left with nothing under it)
@@ -21,7 +23,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
 ROOT = Path(__file__).resolve().parents[2]
 SITE = Path(__file__).resolve().parent
@@ -40,6 +42,7 @@ QUOTE = re.compile(r"^((?:\s*>)*\s*)(.*)$")
 FENCE = re.compile(r"^\s*(```|~~~)")
 LINK = re.compile(r"(!?)\[((?:[^\[\]]|\[[^\]]*\])*)\]\(((?:[^()\s]|\([^()\s]*\))+)\)")
 ONLY_LINK_ITEM = re.compile(r"^\s*(?:[-*+]|\d+\.)\s+XDEADX(?:\s*[—–-].*)?$")
+TREE_LINE = re.compile(r"^((?:│   |    )*)[├└]── (\S+)\s*(.*)$")
 HEADING = re.compile(r"^(#{1,6})\s")
 
 
@@ -145,6 +148,28 @@ def drop_dead_links(text, rel, published):
     return "\n".join(l for l, k in zip(lines, keep) if k), removed
 
 
+def link_tree(text, published):
+    """The first folder tree in a fence, as nested bullets linking each folder to its Index.md.
+
+    The descriptions stay word for word. A tree with a line this can't read is left alone."""
+    for m in re.finditer(r"^```\w*\n(.*?)\n```$", text, re.M | re.S):
+        rows = [TREE_LINE.match(line) for line in m.group(1).split("\n")]
+        if not all(rows):
+            continue
+        out, parents = [], []
+        for row in rows:
+            depth, name, about = len(row.group(1)) // 4, row.group(2), row.group(3)
+            parents = parents[:depth] + [name.rstrip("/")]
+            here = "/".join(parents) + "/"
+            inside = [p for p in published if p.startswith(here) and p.endswith("/Index.md")]
+            label = f"`{name}`"
+            if name.endswith("/") and len(inside) == 1:  # the folder's own index, or the only one under it
+                label = f"[{label}]({quote(inside[0])})"
+            out.append("  " * depth + f"- {label}" + (f": {about}" if about else ""))
+        return text[: m.start()] + "\n".join(out) + text[m.end() :]
+    return text
+
+
 def copy_vault(everything=False):
     if OUT.exists():
         shutil.rmtree(OUT)
@@ -156,7 +181,10 @@ def copy_vault(everything=False):
         dest = OUT / rel.parent / name
         dest.parent.mkdir(parents=True, exist_ok=True)
         if rel.suffix == ".md":
-            text, n = drop_dead_links((ROOT / rel).read_text(encoding="utf-8"), rel, published)
+            text = (ROOT / rel).read_text(encoding="utf-8")
+            if rel.as_posix() == "README.md":
+                text = link_tree(text, published)
+            text, n = drop_dead_links(text, rel, published)
             unlinked += n
             text = INDEX_LINK.sub(r"\1index.md", text)
             dest.write_text(pad_display_math(text), encoding="utf-8")
