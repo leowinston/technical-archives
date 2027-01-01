@@ -63,6 +63,30 @@ def published_files(everything: bool):
             yield rel
 
 
+def link_tree(text, rel, published):
+    """The first folder tree in a fence, as nested bullets linking each folder to its landing page.
+
+    Only the README has one. The descriptions stay word for word. A tree with a line this can't read is left alone."""
+    if rel.as_posix() != "README.md":
+        return text
+    for m in re.finditer(r"^```\w*\n(.*?)\n```$", text, re.M | re.S):
+        rows = [TREE_LINE.match(line) for line in m.group(1).split("\n")]
+        if not all(rows):
+            continue
+        out, parents = [], []
+        for row in rows:
+            depth, name, about = len(row.group(1)) // 4, row.group(2), row.group(3)
+            parents = parents[:depth] + [name.rstrip("/")]
+            here = "/".join(parents) + "/"
+            inside = [p for p in published if p.startswith(here) and p.endswith("/Index.md")]
+            label = f"`{name}`"
+            if name.endswith("/") and len(inside) == 1:  # the folder's own index, or the only one under it
+                label = f"[{label}]({quote(inside[0][:-len("Index.md")])}index.md)"
+            out.append("  " * depth + f"- {label}" + (f": {about}" if about else ""))
+        return text[: m.start()] + "\n".join(out) + text[m.end() :]
+    return text
+
+
 def pad_display_math(text):
     """Put blank lines around $$ blocks, keeping any > callout prefix."""
     out, in_math, in_fence = [], False, False
@@ -148,28 +172,6 @@ def drop_dead_links(text, rel, published):
     return "\n".join(l for l, k in zip(lines, keep) if k), removed
 
 
-def link_tree(text, published):
-    """The first folder tree in a fence, as nested bullets linking each folder to its Index.md.
-
-    The descriptions stay word for word. A tree with a line this can't read is left alone."""
-    for m in re.finditer(r"^```\w*\n(.*?)\n```$", text, re.M | re.S):
-        rows = [TREE_LINE.match(line) for line in m.group(1).split("\n")]
-        if not all(rows):
-            continue
-        out, parents = [], []
-        for row in rows:
-            depth, name, about = len(row.group(1)) // 4, row.group(2), row.group(3)
-            parents = parents[:depth] + [name.rstrip("/")]
-            here = "/".join(parents) + "/"
-            inside = [p for p in published if p.startswith(here) and p.endswith("/Index.md")]
-            label = f"`{name}`"
-            if name.endswith("/") and len(inside) == 1:  # the folder's own index, or the only one under it
-                label = f"[{label}]({quote(inside[0])})"
-            out.append("  " * depth + f"- {label}" + (f": {about}" if about else ""))
-        return text[: m.start()] + "\n".join(out) + text[m.end() :]
-    return text
-
-
 def copy_vault(everything=False):
     if OUT.exists():
         shutil.rmtree(OUT)
@@ -181,13 +183,10 @@ def copy_vault(everything=False):
         dest = OUT / rel.parent / name
         dest.parent.mkdir(parents=True, exist_ok=True)
         if rel.suffix == ".md":
-            text = (ROOT / rel).read_text(encoding="utf-8")
-            if rel.as_posix() == "README.md":
-                text = link_tree(text, published)
-            text, n = drop_dead_links(text, rel, published)
+            text, n = drop_dead_links((ROOT / rel).read_text(encoding="utf-8"), rel, published)
             unlinked += n
             text = INDEX_LINK.sub(r"\1index.md", text)
-            dest.write_text(pad_display_math(text), encoding="utf-8")
+            dest.write_text(pad_display_math(link_tree(text, rel, published)), encoding="utf-8")
         else:
             shutil.copy2(ROOT / rel, dest)
     return len(files), unlinked
