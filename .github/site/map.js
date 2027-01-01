@@ -180,7 +180,11 @@
       neighbors[focus.i].forEach(function (m) { set[m.i] = true; });
       return set;
     }
-    return matches;
+    return found() ? matches : null; // a search with no hits leaves the map lit
+  }
+
+  function found() { // how many notes on screen the search matches
+    return matches ? nodes.filter(function (n) { return matches[n.i] && visible(n); }).length : 0;
   }
 
   function draw() {
@@ -236,6 +240,7 @@
     ctx.font = "12px " + theme.font;
     ctx.textBaseline = "middle";
     var placed = []; // names never sit on top of each other: the first one placed wins
+    if (!focusNode && !found() && view.k <= 1.4) sectionNames(placed);
     labels.slice(0, 60).forEach(function (n) {
       var sx = n.x * view.k + view.x, sy = n.y * view.k + view.y;
       var text = n.title.length > 48 ? n.title.slice(0, 46) + "…" : n.title;
@@ -261,6 +266,37 @@
 
   // Tall enough to read on a laptop; on a phone, short enough that the page
   // above and below stays in reach of a thumb.
+  // At rest, each section's name sits just above its highest dot, so the map
+  // can be read before anyone touches it. The biggest section gets first pick.
+  function sectionNames(placed) {
+    ctx.font = "600 13px " + theme.font;
+    graph.groups.map(function (name, g) {
+      return { g: g, name: name.replace(/^.* [\u2014\u2013] /, ""),
+               dots: nodes.filter(function (n) { return n.group === g && !n.index; }) };
+    }).filter(function (s) { return s.dots.length >= (size.w < 500 ? 10 : 4); }) // small ones wait for room
+      .sort(function (a, b) { return b.dots.length - a.dots.length; })
+      .forEach(function (s) {
+        var top = s.dots.slice().sort(function (a, b) { return a.y - b.y; });
+        var w = ctx.measureText(s.name).width;
+        top.slice(0, 6).some(function (n) { // the next dot down, if the spot is taken
+          var lx = Math.max(6, Math.min(n.x * view.k + view.x - w / 2, size.w - w - 6));
+          var sy = Math.max(12, n.y * view.k + view.y - radiusOf(n) * view.k - 13);
+          var box = { x: lx - 4, y: sy - 9, w: w + 8, h: 18 };
+          if (placed.some(function (o) {
+            return box.x < o.x + o.w && o.x < box.x + box.w && box.y < o.y + o.h && o.y < box.y + box.h;
+          })) return false;
+          placed.push(box);
+          ctx.fillStyle = theme.bg;
+          ctx.globalAlpha = 0.85;
+          ctx.fillRect(box.x, box.y, box.w, box.h);
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = theme.fg;
+          ctx.fillText(s.name, lx, sy);
+          return true;
+        });
+      });
+  }
+
   function mapHeight(w) {
     if (w < 600) return Math.max(300, Math.min(Math.round(window.innerHeight * 0.55), 420));
     return Math.max(380, Math.min(Math.round(window.innerHeight * 0.7), 760));
@@ -506,9 +542,14 @@
 
   search.addEventListener("input", function () {
     var q = search.value.trim().toLowerCase();
-    if (!q) { matches = null; draw(); return; }
+    if (!q) { matches = null; count(); draw(); return; }
     matches = {};
-    nodes.forEach(function (n) { if (n.title.toLowerCase().indexOf(q) !== -1) matches[n.i] = true; });
+    var words = q.split(/\s+/); // every word, in any order
+    nodes.forEach(function (n) {
+      var title = n.title.toLowerCase();
+      if (words.every(function (w) { return title.indexOf(w) !== -1; })) matches[n.i] = true;
+    });
+    count();
     selected = null;
     draw();
   });
@@ -524,7 +565,7 @@
     draw();
   });
 
-  showIndexes.addEventListener("change", function () { fit(); draw(); });
+  showIndexes.addEventListener("change", function () { count(); fit(); draw(); });
 
   function legend() {
     var items = graph.groups.map(function (name, g) {
@@ -532,6 +573,16 @@
         name.replace(/[&<>]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]; }) + "</span>";
     });
     legendEl.innerHTML = items.join("");
+    count();
+  }
+
+  // Beside the search box: what the search found, or the size of the map.
+  function count() {
+    if (matches) {
+      var hits = found();
+      countEl.textContent = hits ? hits + (hits === 1 ? " note" : " notes") + ", Enter goes to the first" : "No note title has that";
+      return;
+    }
     var notes = nodes.filter(function (n) { return !n.index; }).length;
     var links = edges.filter(function (e) { return !e.a.index && !e.b.index; }).length;
     countEl.textContent = notes + " notes, " + links + " links";

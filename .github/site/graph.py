@@ -51,7 +51,7 @@ finger still scrolls the page; two fingers move and zoom the map.
       <button type="button" class="ta-map__zoom-out" aria-label="Zoom out">−</button>
       <button type="button" class="ta-map__fit" aria-label="Show the whole map">Fit</button>
     </span>
-    <span class="ta-map__count"></span>
+    <span class="ta-map__count" role="status"></span>
   </div>
   <div class="ta-map__stage">
     <canvas class="ta-map__canvas" aria-label="Map of the notes and the links between them"></canvas>
