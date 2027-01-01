@@ -23,6 +23,8 @@ Back to [Index](../Index.md)
 - The Chebyshev nodes are $x_i = -5\cos\big(\tfrac{2i+1}{2N+2}\pi\big)$, as in [EX28](EX28%20-%20Chebyshev%20Polynomials%20T2%20to%20T5%20and%20Their%20Zeros.md).
 
 ```python
+import numpy as np
+
 f = lambda t: 1 / (1 + t**2)
 xx = np.linspace(-5, 5, 20001)
 def max_err(nodes):

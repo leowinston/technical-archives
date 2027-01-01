@@ -32,9 +32,13 @@ Back to [Index](../Index.md)
 2. Let their agreement serve as the error estimate.
 
 ```python
+import numpy as np
+from scipy.integrate import trapezoid
+from scipy.interpolate import CubicSpline, PchipInterpolator
+
 t = np.arange(11.0)
 c = np.array([0, 0.4, 2.8, 6.5, 9.8, 8.9, 6.1, 4.0, 2.3, 1.1, 0])
-T  = scipy.integrate.trapezoid(c, t)
+T  = trapezoid(c, t)
 S3 = CubicSpline(t, c).integrate(0, 10)
 P  = PchipInterpolator(t, c).integrate(0, 10)
 ```

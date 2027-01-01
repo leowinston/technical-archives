@@ -29,6 +29,9 @@ Back to [Index](../Index.md)
 **(a) The interior singularity**
 
 ```python
+import numpy as np
+from scipy.integrate import quad
+
 f = lambda x: np.sin(x)/x
 quad(f, -0.5, 1)                    # (1.4391904884102, 1.6e-14)
 quad(f, -1, 1)                      # (nan, nan) with a RuntimeWarning

@@ -65,6 +65,8 @@ $$
 Keep the point $0$, add $N + 2 = 2$ new points, symmetric $\pm y$, and choose the weight at $0$, the weight at $\pm y$, and $y$. These are the three unknowns of (c) with the same equations, so the answer is the 3-point Gauss rule, with DOP $5$. That beats the textbook's general guarantee of $3N + 2 = 2$ for $N = 0$, which is only a lower bound.
 
 ```python
+import numpy as np
+
 np.polynomial.legendre.leggauss(3)
 # (array([-0.7746, 0., 0.7746]), array([0.5556, 0.8889, 0.5556]))
 ```

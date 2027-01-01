@@ -35,6 +35,9 @@ n \ge \frac{\ln(10^{-5}/1.5)}{\ln 0.618034} = 24.8
 $$
 
 ```python
+from math import exp, sin
+
+f = lambda x: -exp(-x) * sin(x)
 r = (3 - 5**0.5) / 2
 a, b = 0.0, 1.5
 c, d = a + r*(b - a), b - r*(b - a)
